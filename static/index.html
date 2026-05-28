@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SynthForge — AI Data Augmentation Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --accent: #d4a853;
+    --accent2: #e8c87a;
+    --text: #f0ece4;
+    --muted: #6b6860;
+    --success: #5aad7f;
+    --dark-accent: #6b8cba;
+    --danger: #c0392b;
+    --radius: 4px;
+    --transition: 0.25s ease;
+  }
+  [data-theme="light"] {
+    --bg: #f5f2ed;
+    --surface: #ede9e2;
+    --surface2: #e4dfd7;
+    --border: #ccc8c0;
+    --accent: #b8893a;
+    --accent2: #d4a853;
+    --text: #1a1814;
+    --muted: #7a756e;
+    --success: #3d8a5f;
+    --dark-accent: #4a6a94;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+    transition: background var(--transition), color var(--transition);
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 1000; opacity: 0.5;
+  }
+
+  /* HEADER */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 48px;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0;
+    background: var(--bg);
+    backdrop-filter: blur(12px); z-index: 100;
+    transition: background var(--transition), border-color var(--transition);
+  }
+  [data-theme="light"] header { background: rgba(245,242,237,0.95); }
+  .logo { font-family: 'Playfair Display', serif; font-size: 22px; letter-spacing: 4px; color: var(--accent); text-transform: uppercase; }
+  .logo span { font-style: italic; color: var(--text); }
+  .tagline { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-top: 3px; }
+  .header-right { display: flex; align-items: center; gap: 14px; }
+  .status-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1px;
+    color: var(--success); border: 1px solid rgba(90,173,127,0.3);
+    padding: 5px 12px; border-radius: 20px; text-transform: uppercase;
+  }
+  .status-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .header-badge { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1px; color: var(--accent); border: 1px solid var(--accent); padding: 5px 12px; border-radius: 20px; text-transform: uppercase; }
+
+
+  /* MODEL SELECTOR */
+  .model-selector-wrap { display: flex; align-items: center; gap: 8px; }
+  .model-pill {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 5px 6px 5px 12px;
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    color: var(--text); cursor: pointer; transition: border-color 0.2s;
+    position: relative;
+  }
+  .model-pill:hover { border-color: var(--accent); }
+  .model-pill select {
+    background: transparent; border: none; outline: none;
+    font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1px;
+    color: var(--text); cursor: pointer; padding-right: 4px;
+    max-width: 160px;
+  }
+  .model-pill select option { background: var(--surface2); color: var(--text); }
+  .refresh-btn {
+    background: transparent; border: none; color: var(--muted);
+    cursor: pointer; font-size: 12px; padding: 2px 4px;
+    border-radius: 50%; transition: color 0.2s, transform 0.3s;
+    line-height: 1;
+  }
+  .refresh-btn:hover { color: var(--accent); }
+  .refresh-btn.spinning { animation: spin 0.7s linear infinite; }
+  .model-tag { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+  .no-models-msg { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); padding: 0 4px; }
+
+  /* THEME TOGGLE */
+  .theme-toggle-wrap { display: flex; align-items: center; gap: 8px; }
+  .theme-icon { font-size: 13px; }
+  .toggle { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute; inset: 0; background: var(--border);
+    border-radius: 22px; cursor: pointer; transition: background var(--transition);
+  }
+  .toggle-slider::before {
+    content: ''; position: absolute; width: 16px; height: 16px;
+    left: 3px; bottom: 3px; background: var(--muted);
+    border-radius: 50%; transition: transform var(--transition), background var(--transition);
+  }
+  input:checked + .toggle-slider { background: rgba(212,168,83,0.3); }
+  input:checked + .toggle-slider::before { transform: translateX(18px); background: var(--accent); }
+
+  /* TABS */
+  .mode-tabs {
+    display: flex; gap: 0; border-bottom: 1px solid var(--border);
+    padding: 0 48px; background: var(--surface);
+    transition: background var(--transition);
+  }
+  .mode-tab {
+    font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 2px;
+    text-transform: uppercase; padding: 14px 20px; cursor: pointer;
+    color: var(--muted); border-bottom: 2px solid transparent;
+    transition: all var(--transition); display: flex; align-items: center; gap: 7px;
+  }
+  .mode-tab:hover { color: var(--text); }
+  .mode-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-badge { background: var(--accent); color: #0a0a0a; font-size: 8px; padding: 1px 5px; border-radius: 10px; font-weight: 500; }
+  [data-theme="light"] .tab-badge { color: #fff; }
+
+  /* MAIN LAYOUT */
+  main { display: grid; grid-template-columns: 1fr 340px; min-height: calc(100vh - 120px); }
+  .canvas-area { padding: 36px 48px; border-right: 1px solid var(--border); }
+  .area-title { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; margin-bottom: 20px; }
+
+  /* DROP ZONE */
+  .drop-zone {
+    border: 1px dashed var(--border); border-radius: 8px; padding: 56px 40px;
+    text-align: center; cursor: pointer; transition: all 0.3s ease;
+    background: var(--surface); position: relative; overflow: hidden;
+  }
+  .drop-zone::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(212,168,83,0.04) 0%, transparent 70%); pointer-events: none; }
+  .drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); background: rgba(212,168,83,0.04); }
+  .drop-zone input { display: none; }
+  .drop-icon { width: 56px; height: 56px; margin: 0 auto 20px; border: 1px solid var(--border); border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--surface2); }
+  .drop-zone h3 { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 400; margin-bottom: 8px; }
+  .drop-zone p { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+
+  /* TEXT INPUT */
+  .text-input-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; transition: all var(--transition); }
+  .text-input-wrap:focus-within { border-color: var(--accent); }
+  .text-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .text-header-label { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+  .char-count { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--muted); }
+  textarea {
+    width: 100%; min-height: 180px; background: transparent; border: none;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px;
+    font-weight: 300; padding: 16px; resize: vertical; outline: none;
+    line-height: 1.7;
+  }
+  .text-footer { padding: 10px 16px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .text-hint { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--muted); }
+
+  /* BUTTONS */
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 24px; border-radius: var(--radius); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: all 0.2s; border: none; }
+  .btn-primary { background: var(--accent); color: #0a0a0a; font-weight: 500; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-ghost { background: transparent; color: var(--muted); border: none; font-size: 10px; padding: 6px 12px; cursor: pointer; font-family: 'DM Mono', monospace; letter-spacing: 1px; text-transform: uppercase; transition: color 0.2s; }
+  .btn-ghost:hover { color: var(--text); }
+  .btn-sm { padding: 7px 14px; font-size: 10px; }
+  .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* PANEL SECTIONS */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* SAMPLES GRID */
+  .samples-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; margin-top: 32px; }
+  .samples-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .sample-card {
+    position: relative; border-radius: 6px; overflow: hidden;
+    background: var(--surface); border: 1px solid var(--border);
+    transition: border-color 0.2s; cursor: pointer;
+    animation: fadeIn 0.4s ease;
+  }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .sample-card:hover { border-color: var(--accent); }
+  .sample-card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+  .sample-card-info { padding: 8px 10px; }
+  .sample-card-label { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+  .sample-card-badge {
+    position: absolute; top: 8px; right: 8px;
+    background: rgba(90,173,127,0.9); color: #fff;
+    font-family: 'DM Mono', monospace; font-size: 8px; padding: 2px 6px; border-radius: 10px;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .sample-card-badge.original { background: rgba(107,140,186,0.9); }
+  .sample-card .del-btn {
+    position: absolute; top: 6px; left: 6px; width: 22px; height: 22px;
+    background: rgba(0,0,0,0.6); border: none; border-radius: 50%;
+    color: #fff; font-size: 11px; cursor: pointer; display: none;
+    align-items: center; justify-content: center;
+  }
+  .sample-card:hover .del-btn { display: flex; }
+
+  /* TEXT SAMPLES */
+  .text-samples { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .text-sample-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px 14px; position: relative; animation: fadeIn 0.4s ease;
+    transition: border-color 0.2s;
+  }
+  .text-sample-card:hover { border-color: rgba(212,168,83,0.4); }
+  .text-sample-content { font-size: 13px; color: var(--text); line-height: 1.6; margin-bottom: 6px; }
+  .text-sample-meta { display: flex; align-items: center; justify-content: space-between; }
+  .text-sample-badge { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 1px; padding: 2px 8px; border-radius: 10px; text-transform: uppercase; }
+  .text-sample-badge.synth { background: rgba(90,173,127,0.15); color: var(--success); border: 1px solid rgba(90,173,127,0.2); }
+  .text-sample-badge.orig { background: rgba(107,140,186,0.15); color: var(--dark-accent); border: 1px solid rgba(107,140,186,0.2); }
+  .text-sample-actions { display: flex; gap: 4px; }
+  .icon-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; padding: 4px; border-radius: 4px; transition: color 0.2s; font-size: 12px; }
+  .icon-btn:hover { color: var(--text); }
+
+  /* GENERATION OVERLAY */
+  .gen-overlay {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 40px; text-align: center; margin-top: 20px;
+    display: none;
+  }
+  .gen-overlay.active { display: block; }
+  .gen-spinner {
+    width: 48px; height: 48px; border: 2px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.9s linear infinite; margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .gen-label { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 2px; color: var(--accent); text-transform: uppercase; }
+  .gen-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  /* PROGRESS BAR */
+  .progress-row { margin-top: 20px; }
+  .progress-bar { height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s ease; width: 0%; }
+
+  /* STATS BAR */
+  .stats-bar { display: flex; gap: 0; margin-top: 20px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .stat { flex: 1; padding: 12px 16px; border-right: 1px solid var(--border); text-align: center; }
+  .stat:last-child { border-right: none; }
+  .stat-val { font-family: 'Playfair Display', serif; font-size: 20px; color: var(--accent); display: block; }
+  .stat-label { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; margin-top: 2px; display: block; }
+
+  /* SIDEBAR */
+  .sidebar { padding: 36px 28px; background: var(--surface); transition: background var(--transition); overflow-y: auto; }
+  .sidebar-section { margin-bottom: 32px; }
+  .sidebar-title { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+
+  /* MODE SELECT */
+  .mode-select-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mode-btn {
+    padding: 10px 8px; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); text-align: center; cursor: pointer;
+    transition: all 0.2s; font-size: 11px; color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+  }
+  .mode-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(212,168,83,0.05); }
+  .mode-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(212,168,83,0.08); }
+  .mode-btn-icon { display: block; font-size: 16px; margin-bottom: 4px; }
+
+  /* SLIDERS */
+  .slider-group { margin-bottom: 16px; }
+  .slider-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; }
+  .slider-label { font-size: 12px; color: var(--text); letter-spacing: 0.3px; }
+  .slider-val { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--accent); }
+  input[type=range] { -webkit-appearance: none; width: 100%; height: 2px; background: var(--border); outline: none; border-radius: 2px; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; box-shadow: 0 0 0 3px rgba(212,168,83,0.2); transition: box-shadow 0.2s; }
+  input[type=range]::-webkit-slider-thumb:hover { box-shadow: 0 0 0 5px rgba(212,168,83,0.3); }
+
+  /* TOGGLES */
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .toggle-label { font-size: 12px; color: var(--text); }
+  .tog-sm { width: 32px; height: 18px; }
+  .tog-sm input { opacity: 0; width: 0; height: 0; }
+  .tog-sm .ts { position: absolute; inset: 0; background: var(--border); border-radius: 18px; cursor: pointer; transition: 0.2s; }
+  .tog-sm { position: relative; }
+  .tog-sm .ts::before { content: ''; position: absolute; width: 12px; height: 12px; left: 3px; bottom: 3px; background: var(--muted); border-radius: 50%; transition: 0.2s; }
+  .tog-sm input:checked + .ts { background: rgba(212,168,83,0.3); }
+  .tog-sm input:checked + .ts::before { transform: translateX(14px); background: var(--accent); }
+
+  /* MAIN GENERATE BTN */
+  .generate-btn {
+    width: 100%; padding: 16px; background: var(--accent); color: #0a0a0a;
+    border: none; border-radius: var(--radius); font-family: 'DM Mono', monospace;
+    font-size: 12px; letter-spacing: 2px; text-transform: uppercase; font-weight: 500;
+    cursor: pointer; transition: all 0.2s; margin-top: 6px; position: relative; overflow: hidden;
+  }
+  .generate-btn::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent); transform: translateX(-100%); transition: transform 0.6s; }
+  .generate-btn:hover { background: var(--accent2); }
+  .generate-btn:hover::before { transform: translateX(100%); }
+  .generate-btn:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+
+  .export-btn {
+    width: 100%; padding: 11px; background: transparent; color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius); font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+    cursor: pointer; transition: all 0.2s; margin-top: 8px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .export-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .export-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* FORMAT TAGS */
+  .format-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .format-tag {
+    font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 1px;
+    padding: 4px 10px; border-radius: 12px; cursor: pointer;
+    border: 1px solid var(--border); color: var(--muted); transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .format-tag:hover { border-color: var(--accent); color: var(--accent); }
+  .format-tag.active { border-color: var(--accent); color: var(--accent); background: rgba(212,168,83,0.08); }
+
+  /* COUNT DISPLAY */
+  .count-display {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface2); border-radius: var(--radius); padding: 10px 14px;
+    margin-top: 8px;
+  }
+  .count-val { font-family: 'Playfair Display', serif; font-size: 28px; color: var(--accent); }
+  .count-btns { display: flex; gap: 6px; }
+  .count-btn {
+    width: 28px; height: 28px; background: var(--border); border: none;
+    border-radius: var(--radius); color: var(--text); font-size: 16px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s; font-family: monospace;
+  }
+  .count-btn:hover { background: var(--accent); color: #0a0a0a; }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    padding: 10px 20px; border-radius: 6px;
+    font-family: 'DM Mono', monospace; font-size: 11px; z-index: 999;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    max-width: 90vw; text-align: center;
+  }
+  .toast.error { background: #8b2020; color: #fff; }
+  .toast.success { background: rgba(90,173,127,0.9); color: #fff; }
+  .toast.show { opacity: 1; }
+
+  /* EMPTY STATE */
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--muted); }
+  .empty-state-icon { font-size: 32px; margin-bottom: 12px; opacity: 0.5; }
+  .empty-state p { font-size: 13px; line-height: 1.6; }
+
+  /* DIVIDER */
+  hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+  /* INFO CALLOUT */
+  .info-box {
+    background: rgba(107,140,186,0.08); border: 1px solid rgba(107,140,186,0.2);
+    border-radius: 6px; padding: 12px 14px; font-size: 12px; color: var(--muted);
+    line-height: 1.6; margin-top: 12px;
+  }
+  .info-box strong { color: var(--dark-accent); font-weight: 500; }
+
+  /* AUGMENTATION TAGS */
+  .aug-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .aug-tag {
+    font-family: 'DM Mono', monospace; font-size: 8px; letter-spacing: 1px;
+    padding: 3px 8px; border-radius: 10px; text-transform: uppercase;
+    background: rgba(212,168,83,0.1); color: var(--accent); border: 1px solid rgba(212,168,83,0.2);
+  }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    header { padding: 16px 20px; }
+    .canvas-area { padding: 20px; }
+    .sidebar { padding: 20px; border-top: 1px solid var(--border); }
+    .mode-tabs { padding: 0 20px; overflow-x: auto; white-space: nowrap; }
+    .samples-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Synth<span>Forge</span></div>
+    <div class="tagline">AI Data Augmentation Studio · Powered by Ollama</div>
+  </div>
+  <div class="header-right">
+    <div class="status-badge" id="ollamaStatus">
+      <span class="dot" id="ollamaDot" style="background:var(--muted)"></span>
+      <span id="ollamaStatusText">Connecting…</span>
+    </div>
+    <div class="model-pill" title="Select Ollama model">
+      <span class="model-tag">Model</span>
+      <select id="modelSelect" onchange="OLLAMA_MODEL=this.value;updateModelTag()">
+        <option value="">loading…</option>
+      </select>
+      <button class="refresh-btn" id="refreshBtn" onclick="refreshModels()" title="Refresh models">↻</button>
+    </div>
+    <div class="header-badge">v1.0</div>
+    <div class="theme-toggle-wrap">
+      <span class="theme-icon">🌙</span>
+      <label class="toggle">
+        <input type="checkbox" id="themeToggle" onchange="toggleTheme(this)">
+        <span class="toggle-slider"></span>
+      </label>
+      <span class="theme-icon">☀️</span>
+    </div>
+  </div>
+</header>
+
+<div class="mode-tabs">
+  <div class="mode-tab active" onclick="switchTab('image', this)">
+    <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9l4-4 4 4 4-6 4 6"/></svg>
+    Image Augmentation
+    <span class="tab-badge">β</span>
+  </div>
+  <div class="mode-tab" onclick="switchTab('text', this)">
+    <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h10"/></svg>
+    Text Augmentation
+  </div>
+  <div class="mode-tab" onclick="switchTab('export', this)">
+    <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    Export / Dataset
+  </div>
+</div>
+
+<main>
+  <!-- CANVAS AREA -->
+  <div class="canvas-area">
+
+    <!-- IMAGE TAB -->
+    <div class="tab-panel active" id="tab-image">
+      <div class="area-title">Image Samples</div>
+
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept="image/*" multiple>
+        <div class="drop-icon">
+          <svg width="24" height="24" fill="none" stroke="#6b6860" stroke-width="1.5" viewBox="0 0 24 24">
+            <path d="M4 16l4-4 4 4 4-8 4 8"/><rect x="3" y="3" width="18" height="18" rx="2"/>
+          </svg>
+        </div>
+        <h3>Drop sample images here</h3>
+        <p>Upload 1–20 reference images — SynthForge generates visually similar synthetic variants using Claude Vision AI</p>
+        <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Select Images
+        </button>
+      </div>
+
+      <div id="imageWorkspace" style="display:none">
+        <div class="samples-header">
+          <div class="area-title" style="margin-bottom:0">Input Samples (<span id="inputCount">0</span>)</div>
+          <button class="btn-ghost" onclick="resetImages()">← New Upload</button>
+        </div>
+        <div class="samples-grid" id="inputGrid"></div>
+
+        <div id="genOverlay" class="gen-overlay">
+          <div class="gen-spinner"></div>
+          <div class="gen-label" id="genLabel">Analyzing samples…</div>
+          <div class="gen-sub" id="genSub">Gemma is studying visual patterns, colors and composition</div>
+          <div class="progress-row">
+            <div class="progress-bar"><div class="progress-fill" id="genProgress"></div></div>
+          </div>
+        </div>
+
+        <div id="outputSection" style="display:none">
+          <div class="samples-header">
+            <div class="area-title" style="margin-bottom:0">Synthetic Variants (<span id="outputCount">0</span>)</div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-sm btn-outline" onclick="generateImages()">↺ Regenerate</button>
+            </div>
+          </div>
+          <div class="samples-grid" id="outputGrid"></div>
+          <div class="stats-bar" id="statsBar" style="display:none">
+            <div class="stat"><span class="stat-val" id="statSamples">—</span><span class="stat-label">Generated</span></div>
+            <div class="stat"><span class="stat-val" id="statAugs">—</span><span class="stat-label">Augmentations</span></div>
+            <div class="stat"><span class="stat-val" id="statMode">—</span><span class="stat-label">Mode</span></div>
+            <div class="stat"><span class="stat-val" id="statFidelity">—</span><span class="stat-label">Fidelity</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEXT TAB -->
+    <div class="tab-panel" id="tab-text">
+      <div class="area-title">Text Samples</div>
+
+      <div class="text-input-wrap">
+        <div class="text-header">
+          <span class="text-header-label">Input Sample</span>
+          <span class="char-count"><span id="charCount">0</span> chars</span>
+        </div>
+        <textarea id="textInput" placeholder="Paste a sample text here — product reviews, customer feedback, medical notes, financial statements, legal clauses, chat messages — any text data for augmentation…" oninput="updateCharCount(this)"></textarea>
+        <div class="text-footer">
+          <span class="text-hint">Tip: Include domain-specific vocabulary for best fidelity</span>
+          <button class="btn btn-sm btn-primary" onclick="addTextSample()" id="addSampleBtn">+ Add to Samples</button>
+        </div>
+      </div>
+
+      <div id="textSamplesSection" style="display:none;margin-top:24px">
+        <div class="samples-header">
+          <div class="area-title" style="margin-bottom:0">Input Samples (<span id="textInputCount">0</span>)</div>
+          <button class="btn-ghost" style="font-size:10px" onclick="clearTextSamples()">Clear All</button>
+        </div>
+        <div class="text-samples" id="textInputList"></div>
+      </div>
+
+      <div id="textGenOverlay" class="gen-overlay">
+        <div class="gen-spinner"></div>
+        <div class="gen-label" id="textGenLabel">Synthesizing text…</div>
+        <div class="gen-sub" id="textGenSub">Gemma is learning linguistic patterns, style, and domain vocabulary</div>
+        <div class="progress-row">
+          <div class="progress-bar"><div class="progress-fill" id="textGenProgress"></div></div>
+        </div>
+      </div>
+
+      <div id="textOutputSection" style="display:none;margin-top:24px">
+        <div class="samples-header">
+          <div class="area-title" style="margin-bottom:0">Synthetic Variants (<span id="textOutputCount">0</span>)</div>
+          <button class="btn btn-sm btn-outline" onclick="generateText()">↺ Regenerate</button>
+        </div>
+        <div class="text-samples" id="textOutputList"></div>
+        <div class="stats-bar" id="textStatsBar" style="display:none;margin-top:16px">
+          <div class="stat"><span class="stat-val" id="tStatCount">—</span><span class="stat-label">Generated</span></div>
+          <div class="stat"><span class="stat-val" id="tStatStyle">—</span><span class="stat-label">Style</span></div>
+          <div class="stat"><span class="stat-val" id="tStatDiversity">—</span><span class="stat-label">Diversity</span></div>
+          <div class="stat"><span class="stat-val" id="tStatTokens">—</span><span class="stat-label">Avg Tokens</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXPORT TAB -->
+    <div class="tab-panel" id="tab-export">
+      <div class="area-title">Dataset Export</div>
+      <div id="exportEmpty" class="empty-state">
+        <div class="empty-state-icon">📦</div>
+        <p>Generate image or text augmentations first.<br>Your full synthetic dataset will appear here for export.</p>
+      </div>
+      <div id="exportContent" style="display:none">
+        <div class="stats-bar" style="margin-bottom:24px">
+          <div class="stat"><span class="stat-val" id="expImages">0</span><span class="stat-label">Images</span></div>
+          <div class="stat"><span class="stat-val" id="expTexts">0</span><span class="stat-label">Text Samples</span></div>
+          <div class="stat"><span class="stat-val" id="expTotal">0</span><span class="stat-label">Total Items</span></div>
+          <div class="stat"><span class="stat-val" id="expEst">—</span><span class="stat-label">Est. Size</span></div>
+        </div>
+        <div class="sidebar-title">Export Format</div>
+        <div class="format-tags" id="exportFormatTags">
+          <div class="format-tag active" onclick="selectExportFmt(this,'json')">JSON</div>
+          <div class="format-tag" onclick="selectExportFmt(this,'jsonl')">JSONL</div>
+          <div class="format-tag" onclick="selectExportFmt(this,'csv')">CSV</div>
+          <div class="format-tag" onclick="selectExportFmt(this,'txt')">Plain Text</div>
+          <div class="format-tag" onclick="selectExportFmt(this,'hf')">HuggingFace</div>
+        </div>
+        <div class="info-box" style="margin-top:16px">
+          <strong>HuggingFace format</strong> exports a <code>dataset_dict.json</code> + <code>data/</code> folder compatible with <code>datasets.load_from_disk()</code>. Use JSON/JSONL for OpenAI fine-tuning.
+        </div>
+        <button class="export-btn" id="exportBtn" onclick="exportDataset()" style="margin-top:20px">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export Dataset
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <!-- IMAGE SETTINGS -->
+    <div id="imgSidebarContent">
+      <div class="sidebar-section">
+        <div class="sidebar-title">Augmentation Mode</div>
+        <div class="mode-select-grid">
+          <div class="mode-btn active" onclick="selectAugMode(this,'similar')"><span class="mode-btn-icon">🎯</span>Similar</div>
+          <div class="mode-btn" onclick="selectAugMode(this,'varied')"><span class="mode-btn-icon">🌈</span>Varied</div>
+          <div class="mode-btn" onclick="selectAugMode(this,'domain')"><span class="mode-btn-icon">🏭</span>Domain</div>
+          <div class="mode-btn" onclick="selectAugMode(this,'edge')"><span class="mode-btn-icon">⚡</span>Edge Cases</div>
+        </div>
+        <div class="info-box" id="augModeInfo">
+          <strong>Similar:</strong> Generates images nearly identical to originals — same composition, lighting, content. Best for expanding small datasets.
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-title">Quantity</div>
+        <div class="count-display">
+          <div>
+            <div class="count-val" id="imgCount">4</div>
+            <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px">variants per sample</div>
+          </div>
+          <div class="count-btns">
+            <button class="count-btn" onclick="adjustCount('img',-1)">−</button>
+            <button class="count-btn" onclick="adjustCount('img',1)">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-title">Fidelity Controls</div>
+        <div class="slider-group">
+          <div class="slider-header"><span class="slider-label">Visual Similarity</span><span class="slider-val" id="simVal">85%</span></div>
+          <input type="range" min="40" max="100" value="85" id="sl-similarity" oninput="document.getElementById('simVal').textContent=this.value+'%'">
+        </div>
+        <div class="slider-group">
+          <div class="slider-header"><span class="slider-label">Style Variation</span><span class="slider-val" id="styleVal">30%</span></div>
+          <input type="range" min="0" max="100" value="30" id="sl-style" oninput="document.getElementById('styleVal').textContent=this.value+'%'">
+        </div>
+        <div class="slider-group">
+          <div class="slider-header"><span class="slider-label">Content Diversity</span><span class="slider-val" id="diversityVal">20%</span></div>
+          <input type="range" min="0" max="100" value="20" id="sl-diversity" oninput="document.getElementById('diversityVal').textContent=this.value+'%'">
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-title">Transform Options</div>
+        <div class="toggle-row"><span class="toggle-label">Lighting variations</span><label class="tog-sm"><input type="checkbox" id="tog-lighting" checked><span class="ts"></span></label></div>
+        <div class="toggle-row"><span class="toggle-label">Color palette shift</span><label class="tog-sm"><input type="checkbox" id="tog-color" checked><span class="ts"></span></label></div>
+        <div class="toggle-row"><span class="toggle-label">Perspective change</span><label class="tog-sm"><input type="checkbox" id="tog-perspective"><span class="ts"></span></label></div>
+        <div class="toggle-row"><span class="toggle-label">Background swap</span><label class="tog-sm"><input type="checkbox" id="tog-bg"><span class="ts"></span></label></div>
+        <div class="toggle-row"><span class="toggle-label">Noise / blur</span><label class="tog-sm"><input type="checkbox" id="tog-noise"><span class="ts"></span></label></div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-title">Actions</div>
+        <button class="generate-btn" id="generateBtn" onclick="generateImages()" disabled>Generate Variants</button>
+        <button class="export-btn" id="imgExportBtn" onclick="switchTab('export', document.querySelectorAll('.mode-tab')[2])" disabled>
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export Dataset
+        </button>
+      </div>
+    </div>
+
+    <!-- TEXT SETTINGS -->
+    <div id="txtSidebarContent" style="display:none">
+      <div class="sidebar-section">
+        <div class="sidebar-title">Text Mode</div>
+        <div class="mode-select-grid">
+          <div class="mode-btn active" onclick="selectTextMode(this,'paraphrase')"><span class="mode-btn-icon">🔄</span>Paraphrase</div>
+          <div class="mode-btn" onclick="selectTextMode(this,'expand')"><span class="mode-btn-icon">📈</span>Expand</div>
+          <div class="mode-btn" onclick="selectTextMode(this,'contract')"><span class="mode-btn-icon">📉</span>Contract</div>
+          <div class="mode-btn" onclick="selectTextMode(this,'style')"><span class="mode-btn-icon">🎨</span>Style Shift</div>
+        </div>
+        <div class="info-box" id="textModeInfo">
+          <strong>Paraphrase:</strong> Rewrites text preserving meaning and domain — ideal for NLP training data expansion.
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-title">Quantity</div>
+        <div class="count-display">
+          <div>
+            <div class="count-val" id="txtCount">5</div>
+            <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px">variants per sample</div>
+          </div>
+          <div class="count-btns">
+            <button class="count-btn" onclick="adjustCount('txt',-1)">−</button>
+            <button class="count-btn" onclick="adjustCount('txt',1)">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-title">Language Controls</div>
+        <div class="slider-group">
+          <div class="slider-header"><span class="slider-label">Semantic Fidelity</span><span class="slider-val" id="semVal">80%</span></div>
+          <input type="range" min="30" max="100" value="80" id="sl-semantic" oninput="document.getElementById('semVal').textContent=this.value+'%'">
+        </div>
+        <div class="slider-group">
+          <div class="slider-header"><span class="slider-label">Vocabulary Diversity</span><span class="slider-val" id="vocabVal">60%</span></div>
+          <input type="range" min="0" max="100" value="60" id="sl-vocab" oninput="document.getElementById('vocabVal').textContent=this.value+'%'">
+        </div>
+        <div class="slider-group">
+          <div class="slider-header"><span class="slider-label">Sentence Structure Variety</span><span class="slider-val" id="structVal">50%</span></div>
+          <input type="range" min="0" max="100" value="50" id="sl-struct" oninput="document.getElementById('structVal').textContent=this.value+'%'">
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-title">Options</div>
+        <div class="toggle-row"><span class="toggle-label">Preserve domain terms</span><label class="tog-sm"><input type="checkbox" id="tog-domain" checked><span class="ts"></span></label></div>
+        <div class="toggle-row"><span class="toggle-label">Maintain tone/register</span><label class="tog-sm"><input type="checkbox" id="tog-tone" checked><span class="ts"></span></label></div>
+        <div class="toggle-row"><span class="toggle-label">Add typos/noise</span><label class="tog-sm"><input type="checkbox" id="tog-typos"><span class="ts"></span></label></div>
+        <div class="toggle-row"><span class="toggle-label">Multi-language output</span><label class="tog-sm"><input type="checkbox" id="tog-multilang"><span class="ts"></span></label></div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-title">Actions</div>
+        <button class="generate-btn" id="txtGenerateBtn" onclick="generateText()" disabled>Generate Variants</button>
+        <button class="export-btn" id="txtExportBtn" onclick="switchTab('export', document.querySelectorAll('.mode-tab')[2])" disabled>
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export Dataset
+        </button>
+      </div>
+    </div>
+
+    <!-- EXPORT SIDEBAR -->
+    <div id="expSidebarContent" style="display:none">
+      <div class="sidebar-section">
+        <div class="sidebar-title">Dataset Info</div>
+        <div class="aug-tags" id="expAugTags"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">Metadata</div>
+        <div class="toggle-row"><span class="toggle-label">Include generation params</span><label class="tog-sm"><input type="checkbox" checked><span class="ts"></span></label></div>
+        <div class="toggle-row"><span class="toggle-label">Label orig vs synthetic</span><label class="tog-sm"><input type="checkbox" checked><span class="ts"></span></label></div>
+        <div class="toggle-row"><span class="toggle-label">Include timestamps</span><label class="tog-sm"><input type="checkbox" id="tog-ts" checked><span class="ts"></span></label></div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// SYNTHFORGE — Frontend (talks to Python/Flask backend)
+// ═══════════════════════════════════════════════════════════════
+
+const API = 'http://localhost:5000';  // Change if running on different port
+
+// ─── STATE ────────────────────────────────────────────────────
+let inputImages  = [];   // { file, dataUrl, name }
+let outputImages = [];   // { dataUrl, augTypes, sourceName, description }
+let inputTexts   = [];   // { text }
+let outputTexts  = [];   // { text, mode, source }
+let augMode      = 'similar';
+let textMode     = 'paraphrase';
+let imgCountVal  = 4;
+let txtCountVal  = 5;
+let exportFmt    = 'json';
+let isGenerating = false;
+let OLLAMA_MODEL = 'gemma3';
+
+// ─── THEME ────────────────────────────────────────────────────
+function toggleTheme(el) {
+  document.documentElement.setAttribute('data-theme', el.checked ? 'light' : '');
+}
+
+// ─── TABS ─────────────────────────────────────────────────────
+function switchTab(name, el) {
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('#imgSidebarContent,#txtSidebarContent,#expSidebarContent').forEach(s => s.style.display='none');
+  el.classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+  if (name==='image')  document.getElementById('imgSidebarContent').style.display = '';
+  if (name==='text')   document.getElementById('txtSidebarContent').style.display = '';
+  if (name==='export') { document.getElementById('expSidebarContent').style.display = ''; refreshExport(); }
+}
+
+// ─── STATUS CHECK ─────────────────────────────────────────────
+async function checkStatus() {
+  const dot  = document.getElementById('ollamaDot');
+  const text = document.getElementById('ollamaStatusText');
+  const sel  = document.getElementById('modelSelect');
+  try {
+    const res  = await fetch(`${API}/api/status`);
+    const data = await res.json();
+
+    if (data.ollama) {
+      dot.style.background = 'var(--success)';
+      dot.style.animation  = 'pulse 2s infinite';
+      text.textContent     = `Backend · ${data.models.length} model${data.models.length!==1?'s':''}`;
+      populateModels(data.models);
+
+      // Show lib status in console
+      const libs = Object.entries(data.libs).filter(([,v])=>v).map(([k])=>k).join(', ');
+      console.log(`SynthForge backend ready. Libs: ${libs || 'none — install Pillow'}`);
+
+      if (!data.libs.PIL && !data.libs.OpenCV) {
+        showToast('Install image libs: pip install Pillow opencv-python albumentations', 'error');
+      }
+    } else {
+      dot.style.background = '#c0392b';
+      dot.style.animation  = 'none';
+      text.textContent     = 'Backend · Ollama offline';
+      showToast('Ollama not running. Run: set OLLAMA_ORIGINS=* && ollama serve', 'error');
+    }
+  } catch(e) {
+    dot.style.background = '#c0392b';
+    dot.style.animation  = 'none';
+    text.textContent     = 'Backend · offline';
+    showToast('Python backend not running. Start with: python app.py', 'error');
+    sel.innerHTML = '<option value="">— start app.py —</option>';
+  }
+}
+
+function populateModels(models) {
+  const sel = document.getElementById('modelSelect');
+  if (!models.length) {
+    sel.innerHTML = '<option value="">— no models pulled —</option>';
+    showToast('No Ollama models found. Run: ollama pull gemma3', 'error');
+    return;
+  }
+  const vision = models.filter(m => /llava|vision|gemma3|bakllava|minicpm|moondream/i.test(m));
+  const text   = models.filter(m => !vision.includes(m));
+  let html = '';
+  if (vision.length) html += `<optgroup label="── Vision + Text ──">${vision.map(m=>`<option value="${m}">${m}</option>`).join('')}</optgroup>`;
+  if (text.length)   html += `<optgroup label="── Text Only ──">${text.map(m=>`<option value="${m}">${m}</option>`).join('')}</optgroup>`;
+  sel.innerHTML = html;
+  const preferred = models.find(m => m.startsWith('gemma3')) || models[0];
+  sel.value = preferred;
+  OLLAMA_MODEL = preferred;
+}
+
+async function refreshModels() {
+  const btn = document.getElementById('refreshBtn');
+  btn.classList.add('spinning');
+  await checkStatus();
+  btn.classList.remove('spinning');
+}
+
+function updateModelTag() { OLLAMA_MODEL = document.getElementById('modelSelect').value; }
+
+// ─── MODES ────────────────────────────────────────────────────
+const AUG_MODE_INFO = {
+  similar: '<strong>Similar:</strong> Nearly identical to originals — same composition, lighting. Best for expanding small datasets.',
+  varied:  '<strong>Varied:</strong> Broader style range while keeping subject matter. Good for robustness training.',
+  domain:  '<strong>Domain:</strong> Contextually appropriate variants for a specific domain (medical, satellite, retail…).',
+  edge:    '<strong>Edge Cases:</strong> Challenging examples — unusual angles, occlusions, low light, noise. Improves generalization.',
+};
+const TEXT_MODE_INFO = {
+  paraphrase: '<strong>Paraphrase:</strong> Rewrites preserving meaning and domain — ideal for NLP training expansion.',
+  expand:     '<strong>Expand:</strong> Adds context and details while preserving core meaning and style.',
+  contract:   '<strong>Contract:</strong> Shortens/summarizes — useful for seq2seq and summarization model training.',
+  style:      '<strong>Style Shift:</strong> Changes tone/register (formal→casual, technical→plain) while keeping content.',
+};
+function selectAugMode(el, mode) {
+  document.querySelectorAll('#imgSidebarContent .mode-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active'); augMode = mode;
+  document.getElementById('augModeInfo').innerHTML = AUG_MODE_INFO[mode];
+}
+function selectTextMode(el, mode) {
+  document.querySelectorAll('#txtSidebarContent .mode-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active'); textMode = mode;
+  document.getElementById('textModeInfo').innerHTML = TEXT_MODE_INFO[mode];
+}
+function adjustCount(type, delta) {
+  if (type==='img') { imgCountVal = Math.max(1, Math.min(20, imgCountVal+delta)); document.getElementById('imgCount').textContent = imgCountVal; }
+  else              { txtCountVal = Math.max(1, Math.min(20, txtCountVal+delta)); document.getElementById('txtCount').textContent = txtCountVal; }
+}
+function selectExportFmt(el, fmt) {
+  document.querySelectorAll('.format-tag').forEach(t => t.classList.remove('active'));
+  el.classList.add('active'); exportFmt = fmt;
+}
+
+// ─── IMAGE UPLOAD ─────────────────────────────────────────────
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop',      e => { e.preventDefault(); dropZone.classList.remove('drag-over'); handleFiles(e.dataTransfer.files); });
+fileInput.addEventListener('change',   e => handleFiles(e.target.files));
+
+function handleFiles(files) {
+  const imgs = Array.from(files).filter(f => f.type.startsWith('image/')).slice(0, 20);
+  if (!imgs.length) return showToast('No valid images found', 'error');
+  inputImages = [];
+  const promises = imgs.map(f => new Promise(res => {
+    const r = new FileReader();
+    r.onload = e => { inputImages.push({ file: f, dataUrl: e.target.result, name: f.name }); res(); };
+    r.readAsDataURL(f);
+  }));
+  Promise.all(promises).then(renderInputImages);
+}
+
+function renderInputImages() {
+  dropZone.style.display = 'none';
+  document.getElementById('imageWorkspace').style.display = 'block';
+  document.getElementById('inputCount').textContent = inputImages.length;
+  const grid = document.getElementById('inputGrid');
+  grid.innerHTML = '';
+  inputImages.forEach((img, i) => {
+    const card = document.createElement('div');
+    card.className = 'sample-card';
+    card.innerHTML = `<img src="${img.dataUrl}" alt="${img.name}">
+      <button class="del-btn" onclick="removeInput(${i})">✕</button>
+      <div class="sample-card-badge original">Original</div>
+      <div class="sample-card-info"><div class="sample-card-label">${img.name.substring(0,16)}</div></div>`;
+    grid.appendChild(card);
+  });
+  document.getElementById('generateBtn').disabled = false;
+}
+
+function removeInput(i) {
+  inputImages.splice(i, 1);
+  if (!inputImages.length) resetImages();
+  else renderInputImages();
+}
+
+function resetImages() {
+  inputImages = []; outputImages = [];
+  dropZone.style.display = '';
+  document.getElementById('imageWorkspace').style.display = 'none';
+  document.getElementById('outputSection').style.display  = 'none';
+  document.getElementById('statsBar').style.display       = 'none';
+  document.getElementById('generateBtn').disabled         = true;
+  document.getElementById('imgExportBtn').disabled        = true;
+  fileInput.value = '';
+}
+
+// ─── IMAGE GENERATION (via Python backend) ────────────────────
+async function generateImages() {
+  if (!inputImages.length || isGenerating) return;
+  isGenerating = true;
+  document.getElementById('generateBtn').disabled = true;
+  outputImages = [];
+
+  const overlay = document.getElementById('genOverlay');
+  const label   = document.getElementById('genLabel');
+  const sub     = document.getElementById('genSub');
+  const prog    = document.getElementById('genProgress');
+
+  overlay.classList.add('active');
+  document.getElementById('outputSection').style.display = 'none';
+  label.textContent = 'Sending to Python backend…';
+  sub.textContent   = 'PIL + OpenCV + Albumentations augmentation pipeline';
+  prog.style.width  = '10%';
+
+  try {
+    const params = {
+      aug_mode:         augMode,
+      similarity:       parseInt(document.getElementById('sl-similarity').value) / 100,
+      style_variation:  parseInt(document.getElementById('sl-style').value) / 100,
+      diversity:        parseInt(document.getElementById('sl-diversity').value) / 100,
+      lighting:         document.getElementById('tog-lighting').checked,
+      color:            document.getElementById('tog-color').checked,
+      perspective:      document.getElementById('tog-perspective').checked,
+      bg_swap:          document.getElementById('tog-bg').checked,
+      noise:            document.getElementById('tog-noise').checked,
+    };
+
+    const imagesPayload = inputImages.map(img => ({ name: img.name, b64: img.dataUrl }));
+
+    label.textContent = `Augmenting ${inputImages.length} image${inputImages.length>1?'s':''} × ${imgCountVal} variants…`;
+    prog.style.width  = '30%';
+
+    const res = await fetch(`${API}/api/image/augment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ images: imagesPayload, params, count: imgCountVal, model: OLLAMA_MODEL })
+    });
+
+    prog.style.width = '80%';
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error(err.error || res.statusText);
+    }
+
+    const data = await res.json();
+    prog.style.width = '100%';
+
+    // Flatten results
+    for (const imgResult of data.results) {
+      for (const v of imgResult.variants) {
+        outputImages.push({ dataUrl: v.dataUrl, augTypes: v.augTypes || [], sourceName: v.sourceName, description: v.description || '' });
+      }
+    }
+
+    await sleep(200);
+    overlay.classList.remove('active');
+    renderOutputImages();
+    showStats();
+    document.getElementById('imgExportBtn').disabled = false;
+    showToast(`Generated ${outputImages.length} synthetic variants`, 'success');
+  } catch(e) {
+    overlay.classList.remove('active');
+    showToast('Error: ' + e.message, 'error');
+  }
+  isGenerating = false;
+  document.getElementById('generateBtn').disabled = false;
+}
+
+function renderOutputImages() {
+  const sec  = document.getElementById('outputSection');
+  const grid = document.getElementById('outputGrid');
+  sec.style.display = 'block';
+  grid.innerHTML    = '';
+  document.getElementById('outputCount').textContent = outputImages.length;
+  outputImages.forEach((img, i) => {
+    const card = document.createElement('div');
+    card.className = 'sample-card';
+    card.title = img.description ? img.description.substring(0, 120) : '';
+    card.innerHTML = `<img src="${img.dataUrl}" alt="synth_${i}">
+      <div class="sample-card-badge">Synthetic</div>
+      <div class="sample-card-info">
+        <div class="sample-card-label">variant_${i+1}</div>
+        <div class="aug-tags">${(img.augTypes||[]).slice(0,3).map(t=>`<span class="aug-tag">${t}</span>`).join('')}</div>
+      </div>`;
+    card.querySelector('img').addEventListener('click', () => downloadImg(img.dataUrl, `synth_${i+1}.jpg`));
+    grid.appendChild(card);
+  });
+}
+
+function showStats() {
+  const sb = document.getElementById('statsBar');
+  sb.style.display = 'flex';
+  document.getElementById('statSamples').textContent  = outputImages.length;
+  const allTypes = [...new Set(outputImages.flatMap(o => o.augTypes || []))];
+  document.getElementById('statAugs').textContent     = allTypes.length || '—';
+  document.getElementById('statMode').textContent     = augMode.charAt(0).toUpperCase() + augMode.slice(1);
+  document.getElementById('statFidelity').textContent = document.getElementById('sl-similarity').value + '%';
+}
+
+// ─── TEXT AUGMENTATION (via Python backend) ───────────────────
+function updateCharCount(el) { document.getElementById('charCount').textContent = el.value.length; }
+
+function addTextSample() {
+  const val = document.getElementById('textInput').value.trim();
+  if (!val) return showToast('Please enter some text first', 'error');
+  inputTexts.push({ text: val });
+  document.getElementById('textInput').value = '';
+  document.getElementById('charCount').textContent = '0';
+  renderTextInputs();
+  document.getElementById('txtGenerateBtn').disabled = false;
+}
+
+function renderTextInputs() {
+  const sec  = document.getElementById('textSamplesSection');
+  const list = document.getElementById('textInputList');
+  sec.style.display = inputTexts.length ? 'block' : 'none';
+  document.getElementById('textInputCount').textContent = inputTexts.length;
+  list.innerHTML = inputTexts.map((t, i) => `
+    <div class="text-sample-card">
+      <div class="text-sample-content">${escHtml(t.text.substring(0,200))}${t.text.length>200?'…':''}</div>
+      <div class="text-sample-meta">
+        <span class="text-sample-badge orig">Sample ${i+1}</span>
+        <button class="icon-btn" onclick="removeTextInput(${i})">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+function removeTextInput(i) {
+  inputTexts.splice(i, 1);
+  renderTextInputs();
+  if (!inputTexts.length) document.getElementById('txtGenerateBtn').disabled = true;
+}
+function clearTextSamples() { inputTexts = []; renderTextInputs(); document.getElementById('txtGenerateBtn').disabled = true; }
+
+async function generateText() {
+  if (!inputTexts.length || isGenerating) return;
+  isGenerating = true;
+  document.getElementById('txtGenerateBtn').disabled = true;
+  outputTexts = [];
+
+  const overlay = document.getElementById('textGenOverlay');
+  const label   = document.getElementById('textGenLabel');
+  const prog    = document.getElementById('textGenProgress');
+  overlay.classList.add('active');
+  document.getElementById('textOutputSection').style.display = 'none';
+  label.textContent = `Generating ${txtCountVal} variants per sample via ${OLLAMA_MODEL}…`;
+  prog.style.width  = '20%';
+
+  try {
+    const params = {
+      semantic_fidelity: parseInt(document.getElementById('sl-semantic').value),
+      vocab_diversity:   parseInt(document.getElementById('sl-vocab').value),
+      struct_variety:    parseInt(document.getElementById('sl-struct').value),
+      domain_terms:      document.getElementById('tog-domain').checked,
+      tone:              document.getElementById('tog-tone').checked,
+      typos:             document.getElementById('tog-typos').checked,
+      multilang:         document.getElementById('tog-multilang').checked,
+    };
+
+    prog.style.width = '40%';
+
+    const res = await fetch(`${API}/api/text/augment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        samples: inputTexts.map(t => t.text),
+        mode: textMode, count: txtCountVal, params, model: OLLAMA_MODEL
+      })
+    });
+
+    prog.style.width = '85%';
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error(err.error || res.statusText);
+    }
+
+    const data = await res.json();
+    outputTexts  = data.variants;
+    prog.style.width = '100%';
+    await sleep(200);
+    overlay.classList.remove('active');
+    renderTextOutputs();
+    document.getElementById('txtExportBtn').disabled = false;
+    showToast(`Generated ${outputTexts.length} text variants`, 'success');
+  } catch(e) {
+    overlay.classList.remove('active');
+    showToast('Error: ' + e.message, 'error');
+  }
+  isGenerating = false;
+  document.getElementById('txtGenerateBtn').disabled = false;
+}
+
+function renderTextOutputs() {
+  const sec  = document.getElementById('textOutputSection');
+  const list = document.getElementById('textOutputList');
+  sec.style.display = 'block';
+  list.innerHTML    = '';
+  document.getElementById('textOutputCount').textContent = outputTexts.length;
+  outputTexts.forEach((t, i) => {
+    const card = document.createElement('div');
+    card.className = 'text-sample-card';
+    card.innerHTML = `
+      <div class="text-sample-content">${escHtml(t.text)}</div>
+      <div class="text-sample-meta">
+        <span class="text-sample-badge synth">Synthetic · ${t.mode}</span>
+        <button class="icon-btn" title="Copy" onclick="copyText(${i})">📋</button>
+      </div>`;
+    list.appendChild(card);
+  });
+  const sb = document.getElementById('textStatsBar');
+  sb.style.display = 'flex';
+  document.getElementById('tStatCount').textContent     = outputTexts.length;
+  document.getElementById('tStatStyle').textContent     = textMode.charAt(0).toUpperCase()+textMode.slice(1);
+  document.getElementById('tStatDiversity').textContent = document.getElementById('sl-vocab').value+'%';
+  const avg = outputTexts.length ? Math.round(outputTexts.reduce((s,t)=>s+t.text.split(/\s+/).length,0)/outputTexts.length) : 0;
+  document.getElementById('tStatTokens').textContent    = avg+'w';
+}
+
+function copyText(i) {
+  navigator.clipboard.writeText(outputTexts[i].text).then(() => showToast('Copied!', 'success'));
+}
+
+// ─── EXPORT (via Python backend — gets a real ZIP) ─────────────
+function refreshExport() {
+  const imgN = outputImages.length, txtN = outputTexts.length, total = imgN + txtN;
+  if (!total) {
+    document.getElementById('exportEmpty').style.display   = '';
+    document.getElementById('exportContent').style.display = 'none';
+    return;
+  }
+  document.getElementById('exportEmpty').style.display   = 'none';
+  document.getElementById('exportContent').style.display = '';
+  document.getElementById('expImages').textContent = imgN;
+  document.getElementById('expTexts').textContent  = txtN;
+  document.getElementById('expTotal').textContent  = total;
+  document.getElementById('expEst').textContent    = imgN*120+txtN*2 > 1024 ? ((imgN*120+txtN*2)/1024).toFixed(1)+'MB' : (imgN*120+txtN*2)+'KB';
+
+  const allAugTypes = [...new Set(outputImages.flatMap(o => o.augTypes||[]))];
+  document.getElementById('expAugTags').innerHTML =
+    allAugTypes.map(t=>`<span class="aug-tag">${t}</span>`).join('') +
+    (outputTexts.length ? `<span class="aug-tag">${textMode}</span>` : '');
+}
+
+async function exportDataset() {
+  const btn = document.getElementById('exportBtn');
+  btn.textContent = 'Packaging…';
+  btn.disabled    = true;
+  try {
+    const res = await fetch(`${API}/api/export`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        images:               outputImages,
+        texts:                outputTexts,
+        format:               exportFmt,
+        include_timestamps:   document.getElementById('tog-ts')?.checked ?? true,
+        metadata:             { aug_mode: augMode, text_mode: textMode },
+      })
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const blob     = await res.blob();
+    const fname    = res.headers.get('Content-Disposition')?.match(/filename="?([^"]+)"?/)?.[1] || 'synthforge_export.zip';
+    const a        = document.createElement('a');
+    a.href         = URL.createObjectURL(blob);
+    a.download     = fname;
+    a.click();
+    showToast('Dataset exported as ZIP!', 'success');
+  } catch(e) {
+    showToast('Export error: ' + e.message, 'error');
+  }
+  btn.innerHTML = '<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Export Dataset';
+  btn.disabled = false;
+}
+
+// ─── UTILS ────────────────────────────────────────────────────
+function downloadImg(dataUrl, name) { const a = document.createElement('a'); a.href = dataUrl; a.download = name; a.click(); }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function showToast(msg, type='error') {
+  const t = document.getElementById('toast');
+  t.textContent = (type==='error' ? '⚠ ' : '✓ ') + msg;
+  t.className   = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+// ─── INIT ─────────────────────────────────────────────────────
+checkStatus();
+</script>
+</body>
+</html>
